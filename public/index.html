@@ -1,0 +1,74 @@
+<!doctype html>
+<html>
+  <head>
+    <title>ESP Control Panel</title>
+  </head>
+  <body>
+    <h2>ESP32 Control</h2>
+
+    <div id="status">Connecting...</div>
+    <div id="rfid"></div>
+
+    <hr />
+
+    <h3>LED</h3>
+    <input type="color" id="color" value="#ff0000" />
+    <input type="range" id="brightness" min="0" max="255" value="100" />
+
+    <h3>LCD</h3>
+    <input type="text" id="line1" placeholder="Line 1" /><br />
+    <input type="text" id="line2" placeholder="Line 2" /><br /><br />
+
+    <button onclick="sendControl()">Send</button>
+    <button onclick="resetSystem()">Reset</button>
+
+    <script>
+      const ws = new WebSocket("ws://localhost:3000");
+
+      let locked = false;
+
+      ws.onopen = () => {
+        ws.send(JSON.stringify({ type: "register", role: "ui" }));
+      };
+
+      ws.onmessage = (msg) => {
+        const data = JSON.parse(msg.data);
+
+        if (data.type === "rfid") {
+          document.getElementById("rfid").innerText = "RFID: " + data.uid;
+        }
+
+        if (data.type === "status") {
+          locked = data.locked;
+          document.getElementById("status").innerText = locked
+            ? "🔴 SYSTEM LOCKED"
+            : "🟢 READY";
+        }
+      };
+
+      function sendControl() {
+        if (locked) {
+          alert("System locked. Reset first.");
+          return;
+        }
+
+        const color = document.getElementById("color").value.substring(1);
+        const brightness = document.getElementById("brightness").value;
+        const line1 = document.getElementById("line1").value;
+        const line2 = document.getElementById("line2").value;
+
+        ws.send(
+          JSON.stringify({
+            type: "control",
+            led: { hex: color, brightness: Number(brightness) },
+            lcd: { line1, line2 },
+          }),
+        );
+      }
+
+      function resetSystem() {
+        ws.send(JSON.stringify({ type: "reset" }));
+      }
+    </script>
+  </body>
+</html>
